@@ -22,9 +22,9 @@ const ForgotPassword = () => {
       setError('');
       setEmailSent(true); // Set emailSent to true when the email is successfully sent
     } catch (err) {
-      setError('Failed to send reset password link. Please try again.');
+      setError(err?.response?.data?.message || 'Failed to send reset password link. Please try again.');
       setMessage('');
-      setEmailSent(false); // Set emailSent to false if there's an error
+      setEmailSent(false);
     }
   };
 

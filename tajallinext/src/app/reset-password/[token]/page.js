@@ -1,12 +1,12 @@
 'use client'
-import { useState } from 'react';
+import { useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import './ResetPasswordPage.css';
 
 
 const ResetPasswordPage = ({ params }) => {
-  const { token } = params;
+  const { token } = use(params);
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -29,7 +29,7 @@ const ResetPasswordPage = ({ params }) => {
         router.push('/Login');
       }, 2000);
     } catch (err) {
-      setError('Failed to reset password. Please try again.');
+      setError(err?.response?.data?.message || 'Failed to reset password. Please try again.');
       setSuccessMessage('');
     }
   };

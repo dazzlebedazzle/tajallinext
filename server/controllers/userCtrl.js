@@ -379,8 +379,11 @@ const forgotPasswordToken=asyncHandler(async(req,res)=>{
   const User=await user.findOne({email});
 
 
-  if(!User) throw new Error("no user found with this email");
-  try { const reset_link =process.env.RESET_LINK;
+  if(!User) {
+    return res.status(404).json({ message: "No user found with this email" });
+  }
+  try {
+      const reset_link = (process.env.RESET_LINK || '').replace(/['"]/g, '');
       const token= await User.createPasswordResetToken();
       console.log(token);
       await User.save();
@@ -392,9 +395,10 @@ const forgotPasswordToken=asyncHandler(async(req,res)=>{
         htm: `Hi, use this link within 10 minutes to reset your password: <a href="${resetURL}">click here</a>`
       }
       emailsender(data);
-      res.json(token);
+      res.json({ message: "Password reset link sent to your email" });
   } catch (error) {
-      throw new Error(error);
+      console.error('Forgot password error:', error);
+      res.status(500).json({ message: "Failed to send reset email. Please try again." });
   }
 
 })
@@ -411,12 +415,14 @@ const User=await user.findOne({
   passwordResetExpires:{$gt:Date.now()},
 
 });
-if(!User) throw new Error("token expired please try again later");
+if(!User) {
+  return res.status(400).json({ message: "Reset link has expired. Please request a new one." });
+}
 User.password=password;
 User.passwordResetToken=undefined;
 User.passwordResetExpires=undefined;
 await User.save();
-res.json(User);
+res.json({ message: "Password reset successfully" });
 })
 
 const updateUserProfileImage = asyncHandler(async (req, res) => {

@@ -323,7 +323,7 @@ const OrderConfirmation = () => {
     };
 
     const calculateDeliveryCharge = () => {
-        return 0;
+        return 100;
     };
 
     console.log('calculateDeliveryCharge called from render');
