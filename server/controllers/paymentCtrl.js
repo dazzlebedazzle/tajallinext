@@ -443,7 +443,7 @@ const sendOrderEmail = async (userEmail, orderDetails,total_pay ) => {
       </tr>
       <tr>
         <td>Shipping</td>
-        <td class="right">Rs. 100 </td>
+        <td class="right">Free</td>
       </tr>
       <tr class="total">
         <td>Total</td>
