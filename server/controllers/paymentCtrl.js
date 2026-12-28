@@ -629,10 +629,45 @@ const cancelOrder = async (req, res) => {
   }
 };
 
+const checkPaymentStatus = async (req, res) => {
+  const { order_id } = req.body;
+
+  if (!order_id) {
+    return res.status(400).json({ success: false, msg: 'Order ID is required' });
+  }
+
+  if (!razorpayInstance) {
+    return res.status(500).json({ success: false, msg: 'Payment gateway not configured' });
+  }
+
+  try {
+    const payments = await razorpayInstance.orders.fetchPayments(order_id);
+    const successfulPayment = payments.items.find(
+      (p) => p.status === 'captured' || p.status === 'authorized'
+    );
+
+    if (successfulPayment) {
+      return res.json({
+        success: true,
+        paid: true,
+        payment_id: successfulPayment.id,
+        amount: successfulPayment.amount / 100,
+        method: successfulPayment.method,
+      });
+    }
+
+    return res.json({ success: true, paid: false });
+  } catch (error) {
+    console.error('Error checking payment status:', error);
+    return res.status(500).json({ success: false, msg: 'Failed to check payment status' });
+  }
+};
+
 module.exports = {
   createOrder,
   verifyPayment,
   panelOrder,
   checkToken,
-  cancelOrder
+  cancelOrder,
+  checkPaymentStatus
 };

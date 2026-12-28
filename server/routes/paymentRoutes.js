@@ -10,7 +10,7 @@ payment_route.set('views',path.join(__dirname, '../views'));
 //const{createPaymentOrder,verifyPayment}=require('../controllers/paymentController')
 
 // router.post('/order', createPaymentOrder);
-const {createOrder,verifyPayment, panelOrder,cancelOrder} = require('../controllers/paymentCtrl');
+const {createOrder,verifyPayment, panelOrder,cancelOrder, checkPaymentStatus} = require('../controllers/paymentCtrl');
 const {authMiddleware,admin}=require("../middleware/authMiddleware");
 
 
@@ -18,6 +18,7 @@ const {authMiddleware,admin}=require("../middleware/authMiddleware");
 payment_route.post('/createOrder', createOrder);
 payment_route.post('/verify', verifyPayment);
 payment_route.post('/panelOrder',authMiddleware,panelOrder );
+payment_route.post('/check-status', checkPaymentStatus);
 
 payment_route.delete('/orders/:orderId/cancel', authMiddleware, cancelOrder);
 
