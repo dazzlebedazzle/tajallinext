@@ -63,6 +63,7 @@ const OrderConfirmation = () => {
     const [referralDiscount, setReferralDiscount] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+    const [paymentStatus, setPaymentStatus] = useState(null);
 
     // Login popup (shown when guest clicks Pay Now)
     const [showLoginPopup, setShowLoginPopup] = useState(false);
@@ -402,7 +403,8 @@ const OrderConfirmation = () => {
             return;
         }
 
-        setIsProcessingPayment(true); // Show loader when payment starts
+        setPaymentStatus(null);
+        setIsProcessingPayment(true);
 
         try {
             console.log('calculateDeliveryCharge called from handlePayment');
@@ -444,15 +446,48 @@ const OrderConfirmation = () => {
                 name: 'Tajalli DryFruits',
                 description: 'Order Payment',
                 modal: {
-                    ondismiss: function() {
-                        console.log('Payment modal closed');
+                    ondismiss: async function() {
+                        setIsProcessingPayment(true);
+                        setPaymentStatus({ type: 'checking', message: 'Checking payment status...' });
+                        try {
+                            const statusRes = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/payment/check-status`, { order_id });
+                            if (statusRes.data.paid) {
+                                const authToken = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+                                const productsData = orderDetails.map(product => ({
+                                    cartId: product.cartId, productId: product.productId, productName: product.title,
+                                    quantity: product.quantity, weight: product.weight, price: product.price,
+                                    productImg: product.productImg, slug: product.slug
+                                }));
+                                await axios.post(
+                                    `${process.env.NEXT_PUBLIC_API_URL}/api/payment/panelOrder`,
+                                    {
+                                        orderItems: productsData, order_id, total_pay,
+                                        payment_id: statusRes.data.payment_id,
+                                        shippingAddress: {
+                                            name: `${shippingDetails.billing_customer_name} ${shippingDetails.billing_last_name}`,
+                                            address: shippingDetails.billing_address, city: shippingDetails.billing_city,
+                                            state: shippingDetails.billing_state, country: shippingDetails.billing_country,
+                                            pincode: shippingDetails.billing_pincode, email: shippingDetails.billing_email,
+                                            phone: shippingDetails.billing_phone,
+                                        }
+                                    },
+                                    { headers: { Authorization: `Bearer ${authToken}` } }
+                                );
+                                await updateOrderState({ orderDetails, shippingDetails, payment_id: statusRes.data.payment_id });
+                                router.push('/order-success');
+                                return;
+                            }
+                        } catch (err) {
+                            console.error('Error checking payment status:', err);
+                        }
+                        setIsProcessingPayment(false);
+                        setPaymentStatus({ type: 'cancelled', message: 'Payment was cancelled. You can try again when you\'re ready.' });
                     }
                 },
                 handler: async function (response) {
                     try {
-                      setIsProcessingPayment(true); // Keep loader visible during payment processing
-                      
-                      // 1. Verify payment first
+                      setIsProcessingPayment(true);
+
                       const verifyResponse = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/payment/verify`, {
                         razorpay_payment_id: response.razorpay_payment_id,
                         razorpay_order_id: response.razorpay_order_id,
@@ -460,13 +495,12 @@ const OrderConfirmation = () => {
                         applyReferral: useReferral && userinfo?.discount >= 100,
                         userId: userinfo?.id
                       });
-                  
+
                       if (!verifyResponse.data.success) {
                         setIsProcessingPayment(false);
                         throw new Error('Payment verification failed');
                       }
-                  
-                      // 2. Prepare order data
+
                       const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
                       const productsData = orderDetails.map(product => ({
                         cartId: product.cartId,
@@ -478,8 +512,7 @@ const OrderConfirmation = () => {
                         productImg: product.productImg,
                         slug:product.slug
                       }));
-                  
-                      // 3. Create order
+
                       const createOrderResponse = await axios.post(
                         `${process.env.NEXT_PUBLIC_API_URL}/api/payment/panelOrder`,
                         {
@@ -502,26 +535,24 @@ const OrderConfirmation = () => {
                           headers: { Authorization: `Bearer ${token}` }
                         }
                       );
-                  
+
                       if (!createOrderResponse.data.success) {
                         setIsProcessingPayment(false);
                         throw new Error('Failed to create order');
                       }
-                  
-                      // 4. Update context state
+
                       await updateOrderState({
-                        orderDetails, 
+                        orderDetails,
                         shippingDetails,
                         payment_id: response.razorpay_payment_id
                       });
-                  
-                      // 5. Navigate to success page (loader will hide on navigation)
+
                       router.push('/order-success');
-                  
+
                     } catch (error) {
                       setIsProcessingPayment(false);
                       console.error('Payment processing error:', error.message);
-                      alert(`Payment failed: ${error.message}`);
+                      setPaymentStatus({ type: 'failed', message: error.message || 'Something went wrong while processing your payment. Please try again.' });
                     }
                   },
                 prefill: {
@@ -548,7 +579,10 @@ const OrderConfirmation = () => {
                     // Add error handlers
                     rzp1.on('payment.failed', function (response) {
                         console.error('Payment failed:', response.error);
-                        alert(`Payment failed: ${response.error?.description || response.error?.reason || 'Unknown error'}`);
+                        setPaymentStatus({
+                            type: 'failed',
+                            message: response.error?.description || response.error?.reason || 'Payment was declined. Please try a different payment method.'
+                        });
                     });
                     
                     rzp1.on('payment.authorized', function (response) {
@@ -566,9 +600,9 @@ const OrderConfirmation = () => {
         } catch (error) {
             setIsProcessingPayment(false);
             const data = error.response?.data;
-            const msg = data?.error || data?.msg || error.message || 'Please try again.';
+            const msg = data?.error || data?.msg || error.message || 'Something went wrong. Please try again.';
             console.error('Error during payment:', error.response?.status, data || error.message);
-            alert(`Payment failed: ${msg}`);
+            setPaymentStatus({ type: 'failed', message: msg });
         }
     };
 
@@ -766,12 +800,28 @@ const OrderConfirmation = () => {
                                 {renderTotalPayableAmount()}
                             </div>
 
+{paymentStatus && (
+    <div className={`payment-status-banner ${paymentStatus.type}`}>
+        <span className="payment-status-icon">
+            {paymentStatus.type === 'failed' ? '✕' : paymentStatus.type === 'checking' ? '⟳' : 'ⓘ'}
+        </span>
+        <div className="payment-status-text">
+            <strong>
+                {paymentStatus.type === 'failed' ? 'Payment Failed' : paymentStatus.type === 'checking' ? 'Verifying Payment...' : 'Payment Cancelled'}
+            </strong>
+            <p>{paymentStatus.message}</p>
+        </div>
+        {paymentStatus.type !== 'checking' && (
+            <button className="payment-status-close" onClick={() => setPaymentStatus(null)}>✕</button>
+        )}
+    </div>
+)}
 <button
   type="button"
   className="pay-btn"
   onClick={handlePayment}
 >
-  Pay Now
+  {paymentStatus ? 'Try Again' : 'Pay Now'}
 </button>
                             
                         </div>
