@@ -323,10 +323,7 @@ const OrderConfirmation = () => {
     };
 
     const calculateDeliveryCharge = () => {
-        console.log('calculateDeliveryCharge called from function definition');
-        // Apply a flat delivery charge of 200 for all carts
-        console.log('Applying flat delivery charge of 200');
-        return 200;
+        return 0;
     };
 
     console.log('calculateDeliveryCharge called from render');
