@@ -408,7 +408,7 @@ const OrderConfirmation = () => {
             const deliveryCharge = calculateDeliveryCharge();
             const total_pay = totalPay + deliveryCharge;
             console.log("totttt", total_pay);
-            const amountInPaisa = Math.max(total_pay, 100);
+            const amountInPaisa = Math.max(total_pay, 1);
 
             const razorpayresponse = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/payment/createOrder`, {
                 amount: amountInPaisa,
