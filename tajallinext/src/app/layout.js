@@ -54,21 +54,8 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <noscript>
-          <img
-            height="1"
-            width="1"
-            style={{ display: "none" }}
-            src="https://www.facebook.com/tr?id=2263691537917386&ev=PageView&noscript=1"
-          />
-        </noscript>
-      </head>
-      <body className={`${poppins.variable}`} suppressHydrationWarning>
-      <Script
-        id="meta-pixel"
-        strategy="afterInteractive"
-        dangerouslySetInnerHTML={{
-          __html: `
+        <Script id="meta-pixel" strategy="afterInteractive">
+          {`
             !function(f,b,e,v,n,t,s)
             {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
             n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -79,10 +66,20 @@ export default function RootLayout({ children }) {
             'https://connect.facebook.net/en_US/fbevents.js');
             fbq('init', '2263691537917386');
             fbq('track', 'PageView');
-          `,
-        }}
-      />
-      <AddBootstrap/>    
+          `}
+        </Script>
+        <noscript>
+          <img
+            height="1"
+            width="1"
+            style={{ display: 'none' }}
+            src="https://www.facebook.com/tr?id=2263691537917386&ev=PageView&noscript=1"
+            alt=""
+          />
+        </noscript>
+      </head>
+      <body className={`${poppins.variable}`} suppressHydrationWarning>
+      <AddBootstrap/>
       <AuthProvider>
           <CartProvider>
             <OrderProvider>
