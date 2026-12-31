@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { FaCheckCircle } from 'react-icons/fa';
 import { useRouter } from 'next/navigation';
 import './OrderSuccessPage.css';
@@ -9,12 +10,36 @@ import Loader from '@/Components/Loader/Loader';
 
 const OrderSuccessPage = () => {
   const router = useRouter();
-  const { 
+  const {
     orderState: {
       orderDetails, shippingDetails, payment_id
-    } 
+    }
   } = useOrder();
 
+  useEffect(() => {
+    if (!orderDetails || orderDetails.length === 0 || !shippingDetails?.order_id) return;
+
+    const purchaseKey = `fbq_purchase_${shippingDetails.order_id}`;
+    if (sessionStorage.getItem(purchaseKey)) return;
+
+    if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
+      const totalValue = orderDetails.reduce((sum, p) => sum + (p.price * p.quantity), 0);
+      const contentIds = orderDetails.map(p => p.productId);
+      const totalQty = orderDetails.reduce((sum, p) => sum + p.quantity, 0);
+
+      window.fbq('track', 'Purchase', {
+        value: totalValue,
+        currency: 'INR',
+        content_ids: contentIds,
+        content_type: 'product',
+        num_items: totalQty,
+      }, {
+        eventID: shippingDetails.order_id,
+      });
+
+      sessionStorage.setItem(purchaseKey, 'true');
+    }
+  }, [orderDetails, shippingDetails]);
 
   const handleViewAllOrders = () => {
     router.push('/My-Order');
@@ -24,8 +49,7 @@ const OrderSuccessPage = () => {
     router.push('/');
   };
 
-   // ✅ Prevents errors if orderDetails is null or empty
-   if (!orderDetails || orderDetails.length === 0) {
+  if (!orderDetails || orderDetails.length === 0) {
     return <Loader/>;
   }
 
